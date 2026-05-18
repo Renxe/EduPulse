@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Student Validation ---
+    function isValidStudent(data) {
+      return data.keys().hasAll(['studentId', 'firstName', 'lastName', 'email', 'gradeLevel', 'status', 'enrolledAt', 'updatedAt']) 
+        && data.keys().size() == 8
+        && data.studentId is string && data.studentId.size() <= 50
+        && data.firstName is string && data.firstName.size() <= 100
+        && data.lastName is string && data.lastName.size() <= 100
+        && data.email is string && data.email.size() <= 200
+        && data.gradeLevel is int && data.gradeLevel >= 1 && data.gradeLevel <= 12
+        && data.status in ['active', 'inactive', 'graduated']
+        && data.enrolledAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // --- Academic Record Validation ---
+    function isValidRecord(data) {
+      return data.keys().hasAll(['subject', 'grade', 'semester', 'year', 'recordedAt'])
+        && data.keys().size() == 5
+        && data.subject is string && data.subject.size() <= 100
+        && data.grade is number && data.grade >= 0 && data.grade <= 100
+        && data.semester is string && data.semester.size() <= 50
+        && data.year is int && data.year >= 1900 && data.year <= 2100
+        && data.recordedAt == request.time;
+    }
+
+    // --- Collection: Students ---
+    match /students/{studentId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      
+      allow create: if isSignedIn() 
+        && isValidId(studentId)
+        && isValidStudent(incoming());
+
+      allow update: if isSignedIn()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && (
+          // Admin action or owner-like access (for simplicity in this management app, any signed-in user for now, 
+          // but we restrict fields that can change)
+          incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'lastName', 'email', 'gradeLevel', 'status', 'updatedAt'])
+        );
+      
+      allow delete: if isSignedIn(); // In a real app we might restrict this more.
+
+      // --- Subcollection: Academic Records ---
+      match /academicRecords/{recordId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() 
+          && isValidId(recordId)
+          && isValidRecord(incoming());
+          
+        allow update: if isSignedIn()
+          && isValidId(recordId)
+          && isValidRecord(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['grade', 'semester', 'year', 'subject', 'recordedAt']);
+          
+        allow delete: if isSignedIn();
+      }
+    }
+  }
+}

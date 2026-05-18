@@ -1,0 +1,44 @@
+{
+  "entities": {
+    "student": {
+      "title": "Student",
+      "description": "Full details of a student including personal and academic info.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "description": "Unique identifier for the student." },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "dateOfBirth": { "type": "string", "format": "date" },
+        "gradeLevel": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "inactive", "graduated"] },
+        "enrolledAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "firstName", "lastName", "email", "gradeLevel"]
+    },
+    "academicRecord": {
+      "title": "Academic Record",
+      "description": "A single grade entry for a student in a specific subject.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "grade": { "type": "number" },
+        "semester": { "type": "string" },
+        "year": { "type": "integer" },
+        "recordedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "grade", "semester", "year"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": "student",
+      "description": "Main student profiles."
+    },
+    "/students/{studentId}/academicRecords/{recordId}": {
+      "schema": "academicRecord",
+      "description": "Academic performance records for each student."
+    }
+  }
+}
